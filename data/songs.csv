@@ -9,3 +9,11 @@ id,title,artist,genre,mood,energy,tempo_bpm,valence,danceability,acousticness
 8,Night Drive Loop,Neon Echo,synthwave,moody,0.75,110,0.49,0.73,0.22
 9,Focus Flow,LoRoom,lofi,focused,0.40,80,0.59,0.60,0.78
 10,Rooftop Lights,Indigo Parade,indie pop,happy,0.76,124,0.81,0.82,0.35
+11,Rainy Season,The Hollow Keys,classical,sad,0.18,58,0.22,0.28,0.97
+12,Block Party,Crate Digger,hip-hop,energetic,0.87,96,0.72,0.91,0.08
+13,Neon Pulse,Static Array,electronic,intense,0.95,140,0.55,0.89,0.03
+14,Velvet Mornings,Sable & June,r&b,romantic,0.52,85,0.78,0.67,0.44
+15,Dust and Denim,Hollow Creek,country,nostalgic,0.44,104,0.69,0.61,0.82
+16,Glass cathedral,Aurelius Strings,classical,calm,0.12,48,0.58,0.21,0.99
+17,Basement Cypher,Low Frequency,hip-hop,moody,0.78,88,0.38,0.83,0.11
+18,Bossa Nova Afternoon,Trio Calmo,jazz,romantic,0.33,112,0.76,0.65,0.94

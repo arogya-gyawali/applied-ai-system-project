@@ -1,111 +1,137 @@
-# 🎧 Model Card: Music Recommender Simulation
-
-## 1. Model Name  
-
-Give your model a short, descriptive name.  
-Example: **VibeFinder 1.0**  
+# Model Card: Music Recommender Simulation
 
 ---
 
-## 2. Intended Use  
+## 1. Model Name
 
-Describe what your recommender is designed to do and who it is for. 
-
-Prompts:  
-
-- What kind of recommendations does it generate  
-- What assumptions does it make about the user  
-- Is this for real users or classroom exploration  
+**VibeMatch 1.0**
 
 ---
 
-## 3. How the Model Works  
+## 2. Intended Use
 
-Explain your scoring approach in simple language.  
+This system recommends songs based on what a user tells it they like.
 
-Prompts:  
+The user gives it a genre, a mood, and an energy level. The system finds the best matching songs from the catalog.
 
-- What features of each song are used (genre, energy, mood, etc.)  
-- What user preferences are considered  
-- How does the model turn those into a score  
-- What changes did you make from the starter logic  
-
-Avoid code here. Pretend you are explaining the idea to a friend who does not program.
+It is built for a class project. It is not meant for real users or real apps.
 
 ---
 
-## 4. Data  
+## 3. How the Model Works
 
-Describe the dataset the model uses.  
+The system looks at each song in the catalog and gives it a score.
 
-Prompts:  
+Songs that match the user's preferences get more points. Songs that don't match get fewer points.
 
-- How many songs are in the catalog  
-- What genres or moods are represented  
-- Did you add or remove data  
-- Are there parts of musical taste missing in the dataset  
+Here is how points are assigned:
 
----
+| Feature | How it's scored | Max Points |
+|---|---|---|
+| Genre | Exact match only | +2.0 |
+| Mood | Exact match only | +1.0 |
+| Energy | How close the value is to the target | +1.0 |
+| Valence | How close the value is to the target | +1.0 |
+| Tempo | How close the value is to the target | +1.0 |
 
-## 5. Strengths  
+The formula for numeric features is:
 
-Where does your system seem to work well  
+```
+score += 1 - abs(song_value - user_target)
+```
 
-Prompts:  
+A song that is very close to the target gets nearly 1.0. A song that is far away gets close to 0.0.
 
-- User types for which it gives reasonable results  
-- Any patterns you think your scoring captures correctly  
-- Cases where the recommendations matched your intuition  
-
----
-
-## 6. Limitations and Bias 
-
-Where the system struggles or behaves unfairly. 
-
-Prompts:  
-
-- Features it does not consider  
-- Genres or moods that are underrepresented  
-- Cases where the system overfits to one preference  
-- Ways the scoring might unintentionally favor some users  
+After all songs are scored, they are sorted from highest to lowest. The top results are returned as recommendations.
 
 ---
 
-## 7. Evaluation  
+## 4. Data
 
-How you checked whether the recommender behaved as expected. 
+The dataset is in `data/songs.csv`. It has **18 songs**.
 
-Prompts:  
+Each song has these features:
 
-- Which user profiles you tested  
-- What you looked for in the recommendations  
-- What surprised you  
-- Any simple tests or comparisons you ran  
+| Feature | What it means |
+|---|---|
+| `genre` | The style of music (e.g. pop, lofi, rock) |
+| `mood` | The feeling of the song (e.g. happy, chill, intense) |
+| `energy` | How intense or loud the song feels (0.0–1.0) |
+| `tempo_bpm` | How fast the song is in beats per minute |
+| `valence` | How happy or sad the song sounds (0.0–1.0) |
+| `danceability` | How easy it is to dance to (0.0–1.0) |
+| `acousticness` | How acoustic vs. electronic it sounds (0.0–1.0) |
 
-No need for numeric metrics unless you created some.
+**Genres in the catalog:** pop, lofi, rock, hip-hop, jazz, classical, ambient, synthwave, indie pop, electronic, r&b, country
 
----
-
-## 8. Future Work  
-
-Ideas for how you would improve the model next.  
-
-Prompts:  
-
-- Additional features or preferences  
-- Better ways to explain recommendations  
-- Improving diversity among the top results  
-- Handling more complex user tastes  
+The catalog is small. It does not cover every genre or music style in the world.
 
 ---
 
-## 9. Personal Reflection  
+## 5. Strengths
 
-A few sentences about your experience.  
+The system works best when the user has a clear preference.
 
-Prompts:  
+It does a good job with profiles like:
+- **High-energy pop** → returns loud, upbeat songs
+- **Chill lofi** → returns calm, quiet songs
+- **Intense rock** → returns fast, heavy songs
 
-- What you learned about recommender systems  
-- Something unexpected or interesting you discovered  
-- How this changed the way you think about music recommendation apps  
+Every recommendation comes with a reason. You can see exactly why each song was picked.
+
+The logic is simple and easy to understand. There is no hidden math.
+
+---
+
+## 6. Limitations and Bias
+
+The system has some real weaknesses.
+
+| Problem | What happens |
+|---|---|
+| **Genre is too powerful** | Genre gives +2.0 points. If the genre doesn't match, a song almost never wins, even if everything else fits. |
+| **Mood is all-or-nothing** | "Chill" and "calm" score the same as "chill" and "intense" — both give 0. Near-miss moods get no credit. |
+| **Missing genres hurt** | If the user picks a genre not in the catalog, no song ever gets the +2.0 genre points. The whole ranking shifts. |
+| **Tiny catalog** | 18 songs is not many. The same songs show up again and again across different profiles. |
+| **No learning** | The system never updates. It can't tell if the user skipped a song or played it five times. |
+| **No lyrics or context** | The system knows nothing about what the words say, who made the song, or what culture it comes from. |
+
+---
+
+## 7. Evaluation
+
+The system was tested with several different user profiles:
+
+- High-Energy Pop
+- Chill Lofi
+- Deep Intense Rock
+- Edge cases like conflicting preferences or genres not in the catalog
+
+For each profile, we checked if the top songs felt like the right match.
+
+**One surprising result:** "Gym Hero" kept showing up across many profiles. It has very high energy (0.93), so it scores well on energy similarity for almost any target above 0.7. This showed that high-energy songs have a built-in advantage in the scoring system.
+
+---
+
+## 8. Future Work
+
+Here are some ways to make VibeMatch better:
+
+- **Add more songs.** 18 is not enough. More songs means better variety.
+- **Allow partial genre matches.** Lofi and ambient are similar. They shouldn't both score 0 when the user picks one of them.
+- **Allow partial mood matches.** "Chill" and "calm" are close. They should get some credit, not zero.
+- **Add danceability and acousticness to scoring.** These features are already in the dataset. Using them would give better results.
+- **Let users pick more than one genre.** A user might like both pop and indie pop. Right now they can only pick one.
+- **Learn from feedback.** If a user skips a song, the system should remember that.
+
+---
+
+## 9. Personal Reflection
+
+This project showed me how recommender systems actually work under the hood.
+
+The math is simple. But getting the weights right is hard. When I changed genre from +2.0 to +0.5, the results changed a lot. That was surprising.
+
+I also learned that features matter more than the algorithm. If the data doesn't capture how music actually feels, no formula will fix that.
+
+Building this made me think differently about Spotify and YouTube. Behind the scenes, they are doing something similar — but with millions of songs and billions of data points. Even then, they still get it wrong sometimes. That makes sense now.

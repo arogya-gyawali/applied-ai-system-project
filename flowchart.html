@@ -1,0 +1,102 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Music Recommender — Flowchart</title>
+  <script src="https://cdn.jsdelivr.net/npm/mermaid@10/dist/mermaid.min.js"></script>
+  <style>
+    body {
+      font-family: sans-serif;
+      background: #0f1117;
+      color: #e0e0e0;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      padding: 40px 20px;
+      min-height: 100vh;
+      margin: 0;
+    }
+
+    h1 {
+      font-size: 1.4rem;
+      font-weight: 600;
+      letter-spacing: 0.04em;
+      margin-bottom: 6px;
+      color: #ffffff;
+    }
+
+    p.subtitle {
+      font-size: 0.85rem;
+      color: #888;
+      margin-bottom: 36px;
+    }
+
+    .diagram-wrapper {
+      background: #1a1d27;
+      border: 1px solid #2e3248;
+      border-radius: 12px;
+      padding: 40px;
+      max-width: 860px;
+      width: 100%;
+      box-shadow: 0 4px 32px rgba(0,0,0,0.4);
+    }
+
+    .mermaid {
+      display: flex;
+      justify-content: center;
+    }
+  </style>
+</head>
+<body>
+
+  <h1>Music Recommender — Recommendation Flowchart</h1>
+  <p class="subtitle">Content-based scoring pipeline from user profile to ranked results</p>
+
+  <div class="diagram-wrapper">
+    <div class="mermaid">
+flowchart TD
+    A([User Taste Profile\ngenre · mood · energy · valence · tempo]) --> B
+
+    B[(Load songs.csv\n18 songs)] --> C
+
+    C[Pick next song from catalog] --> D
+
+    subgraph SCORE [Score One Song]
+        D[Compare genre\nuser_genre == song_genre?]
+        D -->|Yes| E[+30 pts]
+        D -->|No| F[+0 pts]
+
+        E & F --> G[Compare mood\nuser_mood == song_mood?]
+        G -->|Yes| H[+25 pts]
+        G -->|No| I[+0 pts]
+
+        H & I --> J[Energy similarity\n20 × 1 - abs difference]
+        J --> K[Valence similarity\n15 × 1 - abs difference]
+        K --> L[Tempo similarity\n10 × 1 - abs difference / 100]
+
+        L --> M[Sum all points\nTotal Score 0–100]
+    end
+
+    M --> N[(Store scored song\ntitle + score)]
+
+    N --> O{More songs\nin catalog?}
+    O -->|Yes| C
+    O -->|No| P
+
+    P[Sort all songs\nby score descending] --> Q[Select Top K songs\ne.g. Top 3]
+
+    Q --> R([Recommendations\nRanked list with scores])
+    </div>
+  </div>
+
+  <script>
+    mermaid.initialize({
+      startOnLoad: true,
+      theme: "dark",
+      flowchart: { curve: "basis" }
+    });
+  </script>
+
+</body>
+</html>
