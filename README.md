@@ -1,327 +1,363 @@
-# 🎵 Music Recommender Simulation
-
-## Project Summary
-
-In this project you will build and explain a small music recommender system.
-
-Your goal is to:
-
-- Represent songs and a user "taste profile" as data
-- Design a scoring rule that turns that data into recommendations
-- Evaluate what your system gets right and wrong
-- Reflect on how this mirrors real world AI recommenders
-
-Replace this paragraph with your own summary of what your version does.
+# 🎵 Applied AI System Project  
+## AI-Powered Music Recommendation Assistant (RAG-Based)
 
 ---
 
-## How The System Works
+## 📌 Project Overview
 
-### Overview
+This project is an AI-powered music recommendation system that generates personalized song suggestions based on user preferences such as genre, mood, and audio features (energy, tempo, valence).
 
-This is a **content-based music recommender**. It does not learn from other users or track listening history. Instead, it compares a single user's stated taste profile directly against the measurable attributes of every song in the catalog, assigns each song a numeric score, and returns the highest-scoring songs as recommendations.
+The system now combines a scoring-based recommender with a **Retrieval-Augmented Generation (RAG)-style pipeline** by adding a retrieval step before scoring and ranking.
 
-Every score is fully transparent — you can trace exactly why any song ranked where it did by looking at the feature values and the formula below. Real-world systems like Spotify and YouTube add collaborative filtering and behavioral learning on top of this foundation, but content-based scoring is the core layer all of them share.
+### Dataset Note
+This dataset includes real song titles and artists, while audio features (energy, tempo, valence, etc.) are synthetically generated for demonstration purposes.
 
----
+### What counts as “AI” here
+The pipeline is **applied AI in the systems sense**: natural-language parsing, **retrieval-augmented shortlisting**, heuristic ranking, and explanations. There is **no neural network or LLM in the default path**—behavior is **transparent rules + similarity**. You can swap `parse_query` for an LLM later without changing retriever/scorer interfaces.
 
-### Song Features
+### Demo video (Loom)
 
-Each `Song` object stores the following attributes drawn from `data/songs.csv`:
-
-| Feature | Type | Description |
-|---|---|---|
-| `id` | int | Unique identifier |
-| `title` | str | Song title |
-| `artist` | str | Artist name |
-| `genre` | str | Broad style category (e.g. pop, lofi, rock, jazz) |
-| `mood` | str | Emotional character (e.g. happy, chill, intense, focused) |
-| `energy` | float (0–1) | Overall intensity and loudness |
-| `tempo_bpm` | float | Beats per minute — physical feel of the rhythm |
-| `valence` | float (0–1) | Musical positivity (high = cheerful, low = melancholic) |
-| `danceability` | float (0–1) | Rhythmic groove and beat consistency |
-| `acousticness` | float (0–1) | Organic/acoustic sound vs. electronic/produced |
-
-### UserProfile Features
-
-Each `UserProfile` object stores a preference value for every feature the scoring algorithm uses:
-
-| Preference | Type | Description |
-|---|---|---|
-| `preferred_genre` | str | The genre the user most wants to hear |
-| `preferred_mood` | str | The mood the user is looking for right now |
-| `preferred_energy` | float (0–1) | Target intensity level |
-| `preferred_valence` | float (0–1) | Target emotional tone |
-| `preferred_tempo_bpm` | float | Target tempo in BPM |
+**[Watch the walkthrough](https://www.loom.com/share/ea276fd7902b4f29a05f845cc784ec22)** — Streamlit demo (multiple queries), pipeline trace (parse → retrieve → score/rank → explain), RAG-style retrieval + agent orchestration, and reliability checks (`evaluate.py --strict`).
 
 ---
 
-### Algorithm Recipe
+## 🕰️ Original Project Context
 
-The score for each song is built up by adding points for each feature match.
+**Original project name:** `Music Recommender Simulation`
 
-**Step 1 — Categorical matches (exact)**
-
-```
-if song.genre == user.preferred_genre:  score += 2.0
-if song.mood  == user.preferred_mood:   score += 1.0
-```
-
-Genre carries the most weight because it is the broadest stylistic boundary — a rock song and a lofi song can share identical energy values but feel completely different. Mood is the second-strongest signal because it captures the listener's intent for this session.
-
-**Step 2 — Numerical similarity (continuous)**
-
-For each numeric feature, the closer the song's value is to the user's target, the more points it earns. The formula rewards closeness linearly:
-
-```
-score += 1 - |song.energy    - user.preferred_energy|
-score += 1 - |song.valence   - user.preferred_valence|
-score += 1 - |song.tempo_bpm - user.preferred_tempo_bpm| / 100
-```
-
-A perfect match contributes `1.0`; the maximum possible penalty brings that contribution to `0.0`. Tempo is divided by 100 to normalize it onto the same 0–1 scale as the other features (the catalog spans roughly 50–160 BPM).
-
-**Combined weighted formula**
-
-```
-total_score = genre_match          (0 or 2.0)
-            + mood_match           (0 or 1.0)
-            + energy_similarity    (0.0 – 1.0)
-            + valence_similarity   (0.0 – 1.0)
-            + tempo_similarity     (0.0 – 1.0)
-```
-
-The maximum possible score is **6.0**. A song that matches on every feature exactly scores 6.0; a song with no genre or mood match and maximum distance on all numeric features scores near 0.0.
+The original version of this project was a rule-based, content-driven recommender that scored songs directly from structured user preferences (genre, mood, and audio feature targets). Its initial goal was to show how recommendation logic can be transparent and explainable using simple weighted rules. This RAG-oriented version builds on that foundation by adding a retrieval layer and a more complete AI workflow.
 
 ---
 
-### Scoring Rule vs. Ranking Rule
+## 🎯 Objectives
 
-| Concept | What it does |
-|---|---|
-| **Scoring Rule** | Evaluates a single song against the user profile and produces one number |
-| **Ranking Rule** | Takes all scored songs and sorts them highest-to-lowest to determine recommendation order |
-
-Both are necessary. The scoring rule answers "how good is this song for this user?" The ranking rule answers "which song should we show first?" Without scoring, there is nothing to sort. Without ranking, you have a pile of numbers with no order.
+- Transform an existing rule-based recommender into a structured AI system  
+- Introduce a retrieval layer to improve efficiency and relevance  
+- Provide explainable recommendations based on user preferences  
+- Implement logging, testing, and evaluation for reliability  
+- Extend the system with advanced AI workflow features  
 
 ---
 
-### Step-by-Step Process
+## ⚙️ Original baseline vs. current implementation
 
+| | **Original module (baseline)** | **This submission (extended)** |
+|---|-------------------------------|--------------------------------|
+| **Input** | Structured prefs (genre / mood / energy) | **Natural language queries** via `parse_query()` + optional explicit numbers (`energy 0.8`, `120 bpm`) |
+| **Catalog pass** | Score every song, then top‑K | **Retrieve** top‑N by `retrieval_relevance_score()` in `matching.py`, **then** `score_song()` on that pool |
+| **Matching** | Exact genre/mood strings only | **Fuzzy** genre + **cluster / soft** mood alignment (`matching.py`) |
+| **UI** | CLI only | **CLI** (`python3 -m src.main`) **+ Streamlit** (`app.py`) |
+| **Reliability** | Ad hoc | **`pytest`**, **`evaluate.py`** (add `--strict` for parser checks + pool guardrail) |
+
+The **core scoring idea** (weighted genre/mood + numeric similarity + reasons) is the same family as the baseline; the extension adds **retrieval, NL parsing, alignment logic, evaluation, and UI**.
+
+---
+
+## 🧠 Upgraded AI System (RAG-Based)
+
+### New Workflow:
+
+User Query
+↓
+Query Parser
+↓
+Retriever (rank / shortlist candidates)
+↓
+Scoring (existing logic)
+↓
+Ranking
+↓
+Explanation
+↓
+Output
+
+
+### Key Improvement:
+Instead of evaluating every song, the system first **retrieves relevant candidates**, making it more efficient and aligned with modern AI system design.
+
+---
+
+## 🏗️ Architecture Overview
+
+The architecture follows `assets/system_diagram.md` / `assets/system_diagram.png`: **Streamlit or CLI** sends text to the **parser**; **`matching.py`** supplies relevance weights for **retrieval** (ordered shortlist); the **recommender** scores only that pool; the **explainer** formats reasons.
+
+- **Streamlit (`app.py`):** Primary demo UI (large query box, pipeline trace, recommendations).
+- **Parser (`parser.py`):** NL → prefs + mood/intent numeric profiles.
+- **Matching (`matching.py`):** Genre/mood alignment + `retrieval_relevance_score` (used by retriever).
+- **Retriever (`retriever.py`):** Sorts full catalog by relevance, returns top‑`limit` candidates.
+- **Recommender (`recommender.py`):** `score_song` + ranking + artist diversification.
+- **Explainer (`explainer.py`):** Prefixes targets onto reason strings.
+- **Evaluator (`evaluate.py`):** Smoke queries; **`--strict`** adds parser regressions + pool sanity check.
+
+---
+
+## 🧩 Components
+
+### Parser (`parser.py`)
+- Converts user input into structured preferences  
+- Extracts genre, mood, and activity  
+
+### Matching (`matching.py`)
+- Genre overlap, token overlap, curated genre pairs  
+- Mood clusters + soft cross-cluster bridges  
+- **`retrieval_relevance_score`** used to order candidates before dense scoring  
+
+### Retriever (`retriever.py`)
+- Ranks the catalog by relevance score and returns the top‑`limit` slice  
+
+### Recommender (`recommender.py`)
+- Computes similarity scores  
+- Ranks songs based on relevance  
+
+### Explainer (`explainer.py`)
+- Generates explanations for recommendations  
+- Describes why songs match user preferences  
+
+### Main Application (`main.py`)
+- CLI demo: runs **three sample NL queries** through `run_pipeline`  
+
+### Streamlit UI (`app.py`)
+- Interactive query, sliders for Top K / candidate pool, pipeline trace + cards  
+
+### Agent Orchestrator (`agent.py`)
+- Runs parse -> retrieve -> score/rank -> explain as a single pipeline  
+- Emits observable step logs for traceability  
+
+---
+
+## 🚀 Stretch Features
+
+### 🔹 1. RAG Enhancement
+- Retrieval ranks by **`retrieval_relevance_score`** (`matching.py`) before dense **`score_song`** ranking  
+- Uses genre/mood alignment, numeric proximity, synergy when both axes match  
+
+
+---
+
+### 🔹 2. Agentic Workflow (Lightweight)
+- Implemented step-by-step processing:
+  1. Parse query  
+  2. Retrieve songs  
+  3. Score and rank  
+  4. Generate explanation  
+
+- Added logging for transparency:
+
+
+[STEP 1] Parsing query...  
+[STEP 2] Retrieving songs...  
+[STEP 3] Scoring songs...  
+[STEP 4] Generating explanation...
+
+
+---
+
+### 🔹 3. Evaluation / Test Harness
+
+Created **`evaluate.py`**:
+
+- **Default:** smoke-test queries (`chill songs`, `workout music`, Drake-style, gibberish) → `PASS` / `FAIL`.
+- **`python3 evaluate.py --strict`:** adds **parser regression** checks (uplift, breakup, nostalgic) + **retrieval pool** sanity when the catalog is large enough.
+
+Sample lines:
+
+```text
+Query: chill songs -> PASS
+...
+parser uplift → hopeful -> PASS
+...
 ```
-1. Load all songs from data/songs.csv into a list of Song objects.
-
-2. For each song in the catalog:
-     a. Compare genre  → add 2.0 if it matches the user's preferred genre
-     b. Compare mood   → add 1.0 if it matches the user's preferred mood
-     c. Calculate energy similarity  → add 1 - |song.energy - user.energy|
-     d. Calculate valence similarity → add 1 - |song.valence - user.valence|
-     e. Calculate tempo similarity   → add 1 - |song.tempo - user.tempo| / 100
-     f. Sum all contributions into a final score for that song
-
-3. Collect all (song, score) pairs into a results list.
-
-4. Sort the results list by score in descending order (highest first).
-
-5. Return the Top K songs — typically the top 3 to 5 — as recommendations.
-```
 
 ---
 
-### Potential Biases and Limitations
+## 📁 Project Structure
 
-**Genre bias — over-prioritizing genre**
-Genre carries 2.0 out of a maximum 6.0 points — one third of the total score. This means a song that perfectly matches on energy, valence, and tempo but belongs to a different genre will almost always rank below a genre-matching song, even if it would actually feel right to the listener. A user who likes pop might genuinely enjoy an indie pop or synthwave track, but the binary genre match gives those songs zero on the heaviest-weighted feature.
 
-**Limited feature representation of "vibe"**
-The five features used (genre, mood, energy, valence, tempo) do not capture everything a human notices about a song. Lyrics, cultural associations, instrumentation, and how a song fits a specific memory or moment in time are entirely invisible to this system. Two songs can score identically and still feel completely different to a real listener.
-
-**No learning from user behavior**
-This system asks the user to state their preferences upfront and never updates them. It cannot learn that a user skipped three recommended songs in a row, or that they replayed one song five times. Real systems like Spotify weight recent behavior heavily and adjust recommendations in real time — this simulation has no equivalent mechanism.
+applied-ai-system-final/  
++-- app.py                 # Streamlit UI  
++-- evaluate.py            # Evaluation harness (--strict optional)  
++-- requirements.txt  
++-- model_card.md  
++-- PROJECT_PLAN.md  
++-- data/songs.csv  
++-- src/  
+|   +-- parser.py  
+|   +-- matching.py        # Alignment + retrieval relevance  
+|   +-- retriever.py  
+|   +-- recommender.py  
+|   +-- explainer.py  
+|   +-- agent.py  
+|   +-- main.py  
++-- tests/  
+|   +-- test_pipeline.py  
+|   +-- test_recommender.py  
++-- assets/  
+|   +-- system_diagram.md  
+|   +-- system_diagram.png  
 
 ---
 
-## Getting Started
+## ▶️ Setup and Run Instructions
 
-### Setup
-
-1. Create a virtual environment (optional but recommended):
-
-   ```bash
-   python -m venv .venv
-   source .venv/bin/activate      # Mac or Linux
-   .venv\Scripts\activate         # Windows
-
-2. Install dependencies
+1. Create and activate a virtual environment (recommended):
 
 ```bash
-pip install -r requirements.txt
+python3 -m venv .venv
+source .venv/bin/activate      # macOS/Linux
+.venv\Scripts\activate         # Windows
 ```
 
-3. Run the app:
+2. Install dependencies:
 
 ```bash
-python -m src.main
+python3 -m pip install -r requirements.txt
 ```
 
-### Running Tests
-
-Run the starter tests with:
+3. **CLI demo** (three built-in NL queries):
 
 ```bash
-pytest
+python3 -m src.main
 ```
 
-You can add more tests in `tests/test_recommender.py`.
+4. **Streamlit UI** (interactive):
+
+```bash
+python3 -m streamlit run app.py
+```
+
+5. Unit tests:
+
+```bash
+python3 -m pytest -q
+```
+
+6. Evaluation harness:
+
+```bash
+python3 evaluate.py
+python3 evaluate.py --strict   # parser + retrieval guardrails
+```
 
 ---
 
-## Experiments You Tried
+## 🔍 Logging & reliability
 
-Use this section to document the experiments you ran. For example:
+- **Pipeline logs:** `[STEP 1]`–`[STEP 4]` in `run_pipeline` (CLI); mirrored in Streamlit “Pipeline trace”.  
+- **Empty catalog:** CLI/UI stop with an error if `data/songs.csv` is missing.  
+- **Evaluation:** `evaluate.py` for repeatable smoke checks; **`--strict`** catches parser regressions and tiny retrieval pools.  
 
-- What happened when you changed the weight on genre from 2.0 to 0.5
-- What happened when you added tempo or valence to the score
-- How did your system behave for different types of users
+### Evaluation limitations (honest scope)
 
----
-
-## Limitations and Risks
-
-Summarize some limitations of your recommender.
-
-Examples:
-
-- It only works on a tiny catalog
-- It does not understand lyrics or language
-- It might over favor one genre or mood
-
-You will go deeper on this in your model card.
+- Smoke tests use **shallow heuristics** (e.g., chill moods, energy threshold)—they catch gross breakage, not recommendation quality at Spotify scale.  
+- **No learned metric**: improving “quality” means tightening rules, expanding data, or adding embeddings/LLMs later.
 
 ---
 
-## Reflection
+## 🧪 Testing
 
-Read and complete `model_card.md`:
-
-[**Model Card**](model_card.md)
-
-Write 1 to 2 paragraphs here about what you learned:
-
-- about how recommenders turn data into predictions
-- about where bias or unfairness could show up in systems like this
-
+- Unit tests for:
+  - Scoring logic  
+  - Retrieval accuracy  
+- Integration testing via evaluation script  
 
 ---
 
-## 7. `model_card_template.md`
+## 🧪 Testing Summary
 
-Combines reflection and model card framing from the Module 3 guidance. :contentReference[oaicite:2]{index=2}  
+- **What worked:** weighted scoring produced consistent ranking behavior for clear profile matches, and explanation strings reflected matched features.
+- **What did not work as well:** edge cases with vague or unsupported queries required stronger parser fallback behavior and safer defaults when retrieval returns few candidates.
+- **Lessons learned:** deterministic tests and step-level logs are critical for debugging recommendation pipelines because failures can occur in parsing, retrieval, ranking, or explanation independently.
 
-```markdown
-# 🎧 Model Card - Music Recommender Simulation
+### Evaluation snapshot (rubric-style)
 
-## 1. Model Name
+Run `python3 -m pytest -q` and `python3 evaluate.py --strict`. Expect **all tests PASS** unless you broke the parser or data file.
 
-Give your recommender a name, for example:
+**Example summary line:** *“pytest 10/10 pass; `evaluate.py` smoke 4/4 PASS; `--strict` parser + pool checks PASS; UI/CLI show **confidence** = raw score normalized by ~max achievable for parsed prefs — weak spot remains nonsense queries that still get generic defaults.”*
 
-> VibeFinder 1.0
-
----
-
-## 2. Intended Use
-
-- What is this system trying to do
-- Who is it for
-
-Example:
-
-> This model suggests 3 to 5 songs from a small catalog based on a user's preferred genre, mood, and energy level. It is for classroom exploration only, not for real users.
+Each recommendation lists **Confidence** (0–1): `score / approx_max_score_for_prefs(...)` — a **relative** strength signal, not a learned probability.
 
 ---
 
-## 3. How It Works (Short Explanation)
+## 🔁 Reproducibility
 
-Describe your scoring logic in plain language.
-
-- What features of each song does it consider
-- What information about the user does it use
-- How does it turn those into a number
-
-Try to avoid code in this section, treat it like an explanation to a non programmer.
+- Dependencies pinned in **`requirements.txt`** (`pytest`, `streamlit`).  
+- **CLI:** `python3 -m src.main`  
+- **UI:** `python3 -m streamlit run app.py`  
+- **Tests / eval:** `python3 -m pytest -q`, `python3 evaluate.py [--strict]`  
 
 ---
 
-## 4. Data
+## 💬 Sample interactions (concrete)
 
-Describe your dataset.
+### Example 1
+**Input:** "I want chill songs for studying"  
+**Output (sample):**
+- Midnight Coding
+- Library Rain
+- Focus Flow
 
-- How many songs are in `data/songs.csv`
-- Did you add or remove any songs
-- What kinds of genres or moods are represented
-- Whose taste does this data mostly reflect
+**Why:** These songs align with chill/focused mood and lower energy-tempo profiles suited to studying.
 
----
+### Example 2
+**Input:** "Give me workout music"  
+**Output (sample):**
+- Gym Hero
+- Neon Pulse
+- Storm Runner
 
-## 5. Strengths
+**Why:** These recommendations are high-energy tracks with faster tempo and intense or energetic mood signals.
 
-Where does your recommender work well
+### Example 3
+**Input:** "songs like Drake"  
+**Output (sample):**
+- Basement Cypher
+- Block Party
+- Night Drive Loop
 
-You can think about:
-- Situations where the top results "felt right"
-- Particular user profiles it served well
-- Simplicity or transparency benefits
-
----
-
-## 6. Limitations and Bias
-
-Where does your recommender struggle
-
-Some prompts:
-- Does it ignore some genres or moods
-- Does it treat all users as if they have the same taste shape
-- Is it biased toward high energy or one genre by default
-- How could this be unfair if used in a real product
+**Why:** The system maps the request to hip-hop/moody/modern-production traits and retrieves candidates with similar profile patterns.
 
 ---
 
-## 7. Evaluation
+## 🧠 Design Decisions and Trade-offs
 
-How did you check your system
-
-Examples:
-- You tried multiple user profiles and wrote down whether the results matched your expectations
-- You compared your simulation to what a real app like Spotify or YouTube tends to recommend
-- You wrote tests for your scoring logic
-
-You do not need a numeric metric, but if you used one, explain what it measures.
+- **Retrieval before scoring:** improves efficiency by reducing the candidate pool; trade-off is possible omission of borderline relevant songs.
+- **Weighted rule-based scoring:** improves transparency and debuggability; trade-off is less flexibility than fully learned models.
+- **Modular pipeline (parser, retriever, recommender, explainer):** makes testing and iteration easier; trade-off is added integration complexity.
+- **Explainable outputs:** increase user trust and auditability; trade-off is additional logic to keep explanations aligned with ranking behavior.
 
 ---
 
-## 8. Future Work
+## 🪞 Reflection
 
-If you had more time, how would you improve this recommender
+**Course checklist** (limitations/bias, misuse prevention, reliability surprises, AI collaboration—including helpful vs flawed suggestions): see **`REFLECTION_AND_ETHICS.md`**.
 
-Examples:
+### Project learning
+Effective systems are usually **pipelines**, not monoliths: parsing, retrieval, ranking, and explanations each fail independently—tests and step logs matter.
 
-- Add support for multiple users and "group vibe" recommendations
-- Balance diversity of songs instead of always picking the closest match
-- Use more features, like tempo ranges or lyric themes
+### AI-assisted development (Cursor)
+- **How I used Cursor:** scaffolding **`matching.py`** and **`parser.py`** keyword expansions, drafting **`pytest`** cases, aligning **`README`** sections with the rubric, and iterating **`evaluate.py`** guardrails.
+- **Good suggestion:** generating **structured module layouts** (`parser` → `retriever` → `recommender`) saved time and kept filenames consistent with the diagram.
+- **Bad suggestion:** early drafts pushed **boolean “filter” retrieval** that dropped valid tracks (e.g. `pop` vs `indie pop`). I **rejected** that and implemented **graded relevance** in `matching.py` instead—keyword codegen needs domain checks.
+
+### Limitations (current)
+- No collaborative filtering or listening history; **cold catalog**.  
+- Parser is **keyword-first**—typos and nuance need an LLM or embeddings for production.  
+- **Synthetic audio features** in CSV—rankings illustrate mechanics, not Spotify-ground truth.
+
+### Future improvements
+1. Optional **LLM JSON parser** behind the same `parse_query` signature.  
+2. **Embedding retrieval** over song text tags or user query.  
+3. Richer **eval set** with labeled “expected genre/mood” for regression.
 
 ---
 
-## 9. Personal Reflection
+## ✅ Summary
 
-A few sentences about what you learned:
+This project evolves a traditional scoring-based recommender into a structured AI system by:
 
-- What surprised you about how your system behaved
-- How did building this change how you think about real music recommenders
-- Where do you think human judgment still matters, even if the model seems "smart"
+- Introducing a retrieval step (RAG)
+- Improving efficiency and relevance
+- Adding explainability and logging
+- Implementing evaluation and testing
 
-This is the image.png
-
-Test cases
-test1.png
-test2.png
-test3.png
+The system demonstrates how AI can combine retrieval, reasoning, and ranking to deliver meaningful recommendations.

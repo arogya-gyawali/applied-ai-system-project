@@ -12,43 +12,28 @@
 
 This system recommends songs based on what a user tells it they like.
 
-The user gives it a genre, a mood, and an energy level. The system finds the best matching songs from the catalog.
+The user may type **natural language** (or structured prefs). The system **parses** intent, **retrieves** a shortlist using **relevance scoring**, then **scores** candidates with explainable rules.
 
-It is built for a class project. It is not meant for real users or real apps.
+It is built for a class project — not production music streaming.
 
 ---
 
-## 3. How the Model Works
+## 3. How the System Works (aligned with code)
 
-The system looks at each song in the catalog and gives it a score.
+**Stages**
 
-Songs that match the user's preferences get more points. Songs that don't match get fewer points.
+1. **Parse** (`parser.py`): NL → prefs (genre, mood, energy/tempo/valence targets, intent profiles).
+2. **Retrieve** (`matching.py` + `retriever.py`): each song gets a **`retrieval_relevance_score`** (genre/mood alignment + numeric proximity + light danceability/acoustic cues). Songs are **sorted globally**, then the **top N** form the candidate pool.
+3. **Rank** (`recommender.py`): **`score_song`** adds weighted genre/mood tiers (exact + fuzzy), numeric similarities, small workout/chill bonuses; results are diversified by artist.
+4. **Explain** (`explainer.py`): prefixes targets onto reason strings.
 
-Here is how points are assigned:
-
-| Feature | How it's scored | Max Points |
-|---|---|---|
-| Genre | Exact match only | +2.0 |
-| Mood | Exact match only | +1.0 |
-| Energy | How close the value is to the target | +1.0 |
-| Valence | How close the value is to the target | +1.0 |
-| Tempo | How close the value is to the target | +1.0 |
-
-The formula for numeric features is:
-
-```
-score += 1 - abs(song_value - user_target)
-```
-
-A song that is very close to the target gets nearly 1.0. A song that is far away gets close to 0.0.
-
-After all songs are scored, they are sorted from highest to lowest. The top results are returned as recommendations.
+**Genre / mood** are **not** exact-only anymore—see `matching.py` for clusters and soft bridges.
 
 ---
 
 ## 4. Data
 
-The dataset is in `data/songs.csv`. It has **18 songs**.
+The dataset is in `data/songs.csv`. As extended for this submission it contains on the **order of ~100** tracks (check file for exact count).
 
 Each song has these features:
 
@@ -77,61 +62,46 @@ It does a good job with profiles like:
 - **Chill lofi** → returns calm, quiet songs
 - **Intense rock** → returns fast, heavy songs
 
-Every recommendation comes with a reason. You can see exactly why each song was picked.
+Every recommendation lists **human-readable reasons** tied to genre/mood tiers and numeric similarity.
 
-The logic is simple and easy to understand. There is no hidden math.
+Core behaviors live in **`matching.py`** (alignment + retrieval relevance) and **`recommender.py`** (ranking)—inspectable Python, not a black box.
 
 ---
 
 ## 6. Limitations and Bias
 
-The system has some real weaknesses.
-
-| Problem | What happens |
+| Issue | Detail |
 |---|---|
-| **Genre is too powerful** | Genre gives +2.0 points. If the genre doesn't match, a song almost never wins, even if everything else fits. |
-| **Mood is all-or-nothing** | "Chill" and "calm" score the same as "chill" and "intense" — both give 0. Near-miss moods get no credit. |
-| **Missing genres hurt** | If the user picks a genre not in the catalog, no song ever gets the +2.0 genre points. The whole ranking shifts. |
-| **Tiny catalog** | 18 songs is not many. The same songs show up again and again across different profiles. |
-| **No learning** | The system never updates. It can't tell if the user skipped a song or played it five times. |
-| **No lyrics or context** | The system knows nothing about what the words say, who made the song, or what culture it comes from. |
+| **Keyword parser ceiling** | Rare phrases and typos may still fall through to neutral defaults unless mapped in `parser.py`. |
+| **Catalog coverage** | Recommendations only reflect songs present in `songs.csv`; long tail genres may be absent. |
+| **Synthetic features** | Energy/tempo/valence/etc. are demonstration values—not measured from audio. |
+| **No personalization over time** | No collaborative filtering or implicit feedback (skips, replays). |
+| **Transparency vs. nuance** | Rules are auditable but cannot encode full cultural/contextual taste. |
+
+*(Older drafts claimed exact-only genre/mood scoring—that is obsolete; see `matching.py`.)*
 
 ---
 
 ## 7. Evaluation
 
-The system was tested with several different user profiles:
+- **`pytest`** covers parser edge cases, retrieval non-emptiness, and recommender behavior (`tests/`).
+- **`evaluate.py`** runs end-to-end smoke queries; **`evaluate.py --strict`** adds parser regression checks (uplift / breakup / nostalgic) and a retrieval-pool sanity check.
 
-- High-Energy Pop
-- Chill Lofi
-- Deep Intense Rock
-- Edge cases like conflicting preferences or genres not in the catalog
-
-For each profile, we checked if the top songs felt like the right match.
-
-**One surprising result:** "Gym Hero" kept showing up across many profiles. It has very high energy (0.93), so it scores well on energy similarity for almost any target above 0.7. This showed that high-energy songs have a built-in advantage in the scoring system.
+Smoke tests catch **breakage**, not subjective “best song.”
 
 ---
 
 ## 8. Future Work
 
-Here are some ways to make VibeMatch better:
-
-- **Add more songs.** 18 is not enough. More songs means better variety.
-- **Allow partial genre matches.** Lofi and ambient are similar. They shouldn't both score 0 when the user picks one of them.
-- **Allow partial mood matches.** "Chill" and "calm" are close. They should get some credit, not zero.
-- **Add danceability and acousticness to scoring.** These features are already in the dataset. Using them would give better results.
-- **Let users pick more than one genre.** A user might like both pop and indie pop. Right now they can only pick one.
-- **Learn from feedback.** If a user skips a song, the system should remember that.
+1. Optional **LLM JSON parser** with the same output schema as `parse_query`.
+2. **Embedding retrieval** over normalized song rows or lyric tags (if allowed).
+3. **Human-judged eval set** (CSV of query → acceptable genres/moods) for regression beyond PASS/FAIL.
 
 ---
 
 ## 9. Personal Reflection
 
-This project showed me how recommender systems actually work under the hood.
+See **`README.md` → Reflection** for Cursor-assisted workflow, limitations, and roadmap—kept current with this codebase.
 
-The math is simple. But getting the weights right is hard. When I changed genre from +2.0 to +0.5, the results changed a lot. That was surprising.
+For the ethics/reflection prompts (limitations/bias, misuse, testing surprises, AI collaboration), see **`REFLECTION_AND_ETHICS.md`**.
 
-I also learned that features matter more than the algorithm. If the data doesn't capture how music actually feels, no formula will fix that.
-
-Building this made me think differently about Spotify and YouTube. Behind the scenes, they are doing something similar — but with millions of songs and billions of data points. Even then, they still get it wrong sometimes. That makes sense now.
